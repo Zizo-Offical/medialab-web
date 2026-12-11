@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediaLab — Upscaler &amp; BG Remover</title>
+  <style>
+    /* Dark Palette: 0B132B, 1C2541, 3A506B, 5BC0BE */
+    :root[data-theme="dark"] {
+      --bg: #0b132b;
+      --surface: #1c2541;
+      --surface-alt: #243052;
+      --border: #3a506b;
+      --accent: #5bc0be;
+      --accent-hover: #73d2d0;
+      --accent-fg: #0b132b;
+      --text: #f3f7fb;
+      --muted: #a6bbd1;
+      --badge-bg: rgba(11, 19, 43, 0.85);
+      --badge-fg: #f3f7fb;
+      --checker-a: #151e36;
+      --checker-b: #1e2a4a;
+    }
+
+    /* Light Palette: 1A4C59, C18652, E9C5A2, FFEED9 */
+    :root[data-theme="light"] {
+      --bg: #ffeed9;
+      --surface: #f7dfc3;
+      --surface-alt: #e9c5a2;
+      --border: #c18652;
+      --accent: #1a4c59;
+      --accent-hover: #236171;
+      --accent-fg: #ffeed9;
+      --text: #1a4c59;
+      --muted: #5c4b3b;
+      --badge-bg: rgba(255, 238, 217, 0.92);
+      --badge-fg: #1a4c59;
+      --checker-a: #f7dfc3;
+      --checker-b: #e9c5a2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: sans-serif;
+    }
+
+    body {
+      font-family: sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 28px 22px;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .brand p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .mode-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .mode-pill.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .theme-btn:hover {
+      background: var(--surface-alt);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 16px;
+      padding: 32px 18px;
+      text-align: center;
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 18px;
+    }
+
+    .dropzone.dragover,
+    .dropzone:hover {
+      border-color: var(--accent);
+      background: var(--surface-alt);
+    }
+
+    .dropzone strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .dropzone span {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .fields {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    select {
+      font-family: sans-serif;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      width: 100%;
+      margin-top: 10px;
+      padding: 9px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .status {
+      margin-top: 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    .stage {
+      position: relative;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      height: 520px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin-bottom: 16px;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .stage.checker {
+      background-image:
+        linear-gradient(45deg, var(--checker-b) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-b) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-b) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-b) 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      background-color: var(--checker-a);
+    }
+
+    @media (max-width: 720px) {
+      .stage {
+        height: 360px;
+      }
+    }
+
+    .placeholder {
+      color: var(--muted);
+      font-size: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .single-preview {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .compare-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: none;
+      overflow: hidden;
+      cursor: ew-resize;
+    }
+
+    .compare-wrap.active {
+      display: block;
+    }
+
+    .compare-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .compare-before {
+      clip-path: inset(0 50% 0 0);
+    }
+
+    .divider-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.35);
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .divider-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: 2px solid var(--bg);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .tag {
+      position: absolute;
+      top: 14px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--badge-bg);
+      color: var(--badge-fg);
+      border: 1px solid var(--border);
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .tag-before { left: 14px; }
+    .tag-after { right: 14px; }
+
+    .range-hidden {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: ew-resize;
+      z-index: 7;
+      margin: 0;
+    }
+
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .meta {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .download-link {
+      display: none;
+      width: auto;
+      min-width: 210px;
+      text-align: center;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>MediaLab</h1>
+        <p id="subtitleText">Simple &amp; fast image upscaler</p>
+      </div>
+      <div class="header-actions">
+        <div class="mode-switch" role="tablist" aria-label="Tool Mode">
+          <button class="mode-pill active" id="tabUpscale" type="button">Upscale</button>
+          <button class="mode-pill" id="tabBgRemove" type="button">BG Remover</button>
+        </div>
+        <button class="theme-btn" id="themeToggle" type="button">Light Mode</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <div class="panel">
+        <div class="dropzone" id="dropzone">
+          <strong>Drop image or click to upload</strong>
+          <span>PNG, JPG, WEBP, BMP • Max 10 MB</span>
+          <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.webp,.bmp" hidden />
+        </div>
+
+        <div class="fields" id="upscaleFields">
+          <div>
+            <label for="presetSelect">Target Resolution</label>
+            <select id="presetSelect">
+              <option value="1080p">1080p</option>
+              <option value="1440p">1440p</option>
+              <option value="2K" selected>2K</option>
+              <option value="4K">4K</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <div>
+              <label for="engineSelect">Engine</label>
+              <select id="engineSelect">
+                <option value="auto" selected>Auto</option>
+                <option value="opencv">OpenCV</option>
+                <option value="pillow">Pillow</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="profileSelect">Sharpness</label>
+              <select id="profileSelect">
+                <option value="fast">Soft</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="crisp">Crisp</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="fields" id="bgFields" style="display: none;">
+          <div>
+            <label for="bgModelSelect">Light Model</label>
+            <select id="bgModelSelect">
+              <option value="u2netp" selected>u2netp (Lightweight)</option>
+              <option value="u2net_human_seg">u2net_human_seg (People)</option>
+              <option value="isnet-anime">isnet-anime (Anime)</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="btn" id="runBtn" disabled>Upscale Image</button>
+        <button class="btn-ghost" id="clearBtn" type="button">Clear Temp Files</button>
+        <div class="status" id="statusText">Choose an image to begin.</div>
+      </div>
+
+      <div class="panel">
+        <div class="stage" id="stage">
+          <div class="placeholder" id="placeholderMsg">Preview &amp; Before / After slider</div>
+          <img class="single-preview" id="singlePreview" alt="Preview" style="display: none;" />
+
+          <div class="compare-wrap" id="compareWrap">
+            <img class="compare-img" id="afterImg" alt="After processing" />
+            <img class="compare-img compare-before" id="beforeImg" alt="Before processing" />
+            <span class="tag tag-before">Before</span>
+            <span class="tag tag-after">After</span>
+            <div class="divider-line" id="dividerLine"></div>
+            <div class="divider-handle" id="dividerHandle">↔</div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value="50"
+              class="range-hidden"
+              id="splitRange"
+              aria-label="Compare before and after image"
+            />
+          </div>
+        </div>
+
+        <div class="footer-bar">
+          <div class="meta" id="metaText">No image processed yet.</div>
+          <a class="btn download-link" id="downloadBtn" href="#" download>Download Image</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const rootEl = document.documentElement;
+    const themeToggle = document.getElementById("themeToggle");
+
+    function applyTheme(theme) {
+      rootEl.setAttribute("data-theme", theme);
+      localStorage.setItem("medialab_theme", theme);
+      themeToggle.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+    }
+
+    applyTheme(localStorage.getItem("medialab_theme") || "dark");
+
+    themeToggle.addEventListener("click", () => {
+      const current = rootEl.getAttribute("data-theme");
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+
+    const tabUpscale = document.getElementById("tabUpscale");
+    const tabBgRemove = document.getElementById("tabBgRemove");
+    const subtitleText = document.getElementById("subtitleText");
+    const upscaleFields = document.getElementById("upscaleFields");
+    const bgFields = document.getElementById("bgFields");
+    const runBtn = document.getElementById("runBtn");
+    const stage = document.getElementById("stage");
+
+    let activeTool = "upscale";
+
+    function resetResultView() {
+      downloadBtn.style.display = "none";
+      compareWrap.classList.remove("active");
+      stage.classList.remove("checker");
+      if (inputDataUrl) {
+        placeholderMsg.style.display = "none";
+        singlePreview.src = inputDataUrl;
+        singlePreview.style.display = "block";
+      }
+    }
+
+    function setTool(tool) {
+      activeTool = tool;
+      const isUpscale = tool === "upscale";
+      tabUpscale.classList.toggle("active", isUpscale);
+      tabBgRemove.classList.toggle("active", !isUpscale);
+      upscaleFields.style.display = isUpscale ? "grid" : "none";
+      bgFields.style.display = isUpscale ? "none" : "grid";
+      runBtn.textContent = isUpscale ? "Upscale Image" : "Remove Background";
+      subtitleText.textContent = isUpscale
+        ? "Simple & fast image upscaler"
+        : "Simple & light background remover";
+      resetResultView();
+    }
+
+    tabUpscale.addEventListener("click", () => setTool("upscale"));
+    tabBgRemove.addEventListener("click", () => setTool("bg"));
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const presetSelect = document.getElementById("presetSelect");
+    const engineSelect = document.getElementById("engineSelect");
+    const profileSelect = document.getElementById("profileSelect");
+    const bgModelSelect = document.getElementById("bgModelSelect");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusText = document.getElementById("statusText");
+
+    const placeholderMsg = document.getElementById("placeholderMsg");
+    const singlePreview = document.getElementById("singlePreview");
+    const compareWrap = document.getElementById("compareWrap");
+    const beforeImg = document.getElementById("beforeImg");
+    const afterImg = document.getElementById("afterImg");
+    const dividerLine = document.getElementById("dividerLine");
+    const dividerHandle = document.getElementById("dividerHandle");
+    const splitRange = document.getElementById("splitRange");
+
+    const metaText = document.getElementById("metaText");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    let selectedFile = null;
+    let inputDataUrl = null;
+
+    function setSplitPosition(percent) {
+      const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+      splitRange.value = clamped;
+      beforeImg.style.clipPath = `inset(0 ${100 - clamped}% 0 0)`;
+      dividerLine.style.left = `${clamped}%`;
+      dividerHandle.style.left = `${clamped}%`;
+    }
+
+    splitRange.addEventListener("input", (e) => setSplitPosition(e.target.value));
+
+    function setSelectedFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      runBtn.disabled = false;
+      downloadBtn.style.display = "none";
+      compareWrap.classList.remove("active");
+      stage.classList.remove("checker");
+      statusText.textContent = `Ready: ${file.name}`;
+      metaText.textContent = `${file.name} • ${(file.size / 1024 / 1024).toFixed(2)} MB`;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        inputDataUrl = e.target.result;
+        placeholderMsg.style.display = "none";
+        singlePreview.src = inputDataUrl;
+        singlePreview.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => setSelectedFile(e.target.files[0]));
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        setSelectedFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    runBtn.addEventListener("click", async () => {
+      if (!selectedFile) return;
+
+      runBtn.disabled = true;
+      clearBtn.disabled = true;
+      downloadBtn.style.display = "none";
+      statusText.textContent = activeTool === "upscale" ? "Upscaling..." : "Removing background...";
+
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      const isUpscale = activeTool === "upscale";
+      const endpoint = isUpscale ? "/api/upscale" : "/api/remove-bg";
+
+      if (isUpscale) {
+        formData.append("preset", presetSelect.value);
+        formData.append("engine", engineSelect.value);
+        formData.append("profile", profileSelect.value);
+      } else {
+        formData.append("model_name", bgModelSelect.value);
+      }
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Request failed.");
+        }
+
+        const outSrc = `${data.output_url}?t=${Date.now()}`;
+        beforeImg.src = inputDataUrl;
+        afterImg.src = outSrc;
+        singlePreview.style.display = "none";
+        placeholderMsg.style.display = "none";
+        stage.classList.toggle("checker", !isUpscale);
+        compareWrap.classList.add("active");
+        setSplitPosition(50);
+
+        metaText.innerHTML = `<strong>${data.original_resolution}</strong> &rarr; <strong>${data.output_resolution}</strong> &bull; ${data.engine}`;
+        const dlName = encodeURIComponent(data.download_name || "result.png");
+        const outFile = data.output_url.split("/").pop();
+        downloadBtn.href = `/api/download/${outFile}?download_name=${dlName}`;
+        downloadBtn.style.display = "inline-block";
+        statusText.textContent = "Done! Drag ↔ to compare.";
+      } catch (err) {
+        statusText.textContent = `Error: ${err.message}`;
+      } finally {
+        runBtn.disabled = false;
+        clearBtn.disabled = false;
+      }
+    });
+
+    clearBtn.addEventListener("click", async () => {
+      try {
+        const res = await fetch("/api/clear-temp", { method: "POST" });
+        if (res.ok) {
+          statusText.textContent = "Temp files cleared.";
+        }
+      } catch (_) {
+        statusText.textContent = "Could not clear temp files.";
+      }
+    });
+  </script>
+</body>
+</html>
